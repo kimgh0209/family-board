@@ -740,6 +740,11 @@ main{padding:6px 10px 8px}
 .wmeta small{display:block;margin-top:3px;font-size:12px;font-weight:600}
 .aqchip{color:#fff;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:700}
 .whs{margin-top:5px}
+.wyd{margin-top:4px;padding:1px 8px;border-radius:10px;text-align:center;font-size:17px;font-weight:800;line-height:1.35}
+.wyd span{margin-right:6px}
+.wyd.cold{background:#e3f2fd;color:#0d47a1}
+.wyd.warm{background:#fff3e0;color:#bf360c}
+.wyd.same{background:#e8f5e9;color:#1b5e20}
 .wh{font-size:11px;padding:3px 2px}
 .wh .wi{font-size:18px}
 .otip{font-size:12px;margin-top:4px}
@@ -971,7 +976,7 @@ function fitScreen(){
   }catch(e){}
 }
 if(window.addEventListener)window.addEventListener('resize',fitScreen);fitScreen();
-const BUILD='20261130a';
+const BUILD='20261201a';
 /* 새 버전이 올라왔는지 가끔 확인해서 자동으로 다시 불러와요 (아이패드 캐시 때문에 옛 화면이 남는 것 방지) */
 async function checkUpdate(){
   try{
@@ -1268,11 +1273,30 @@ function treeHtml(n,cur){
 const WX=c=>c===0?['☀️','맑음']:c<=3?['⛅','구름']:c<=48?['🌫','안개']:c<=57?['🌦','이슬비']:c<=67?['🌧','비']:c<=77?['❄️','눈']:c<=82?['🌧','소나기']:c<=86?['❄️','눈']:['⛈','천둥번개'];
 let weatherErr='';
 const numOr=(v,d)=>{const n=parseFloat(v);return isFinite(n)?n:d};
+/* 어제와 비교: 아이들이 주로 밖에 있는 8시~20시 평균 기온끼리 견줘요 */
+function dayAvg(hs){const a=(hs||[]).slice(8,21).filter(x=>x&&typeof x.t==='number');return a.length?a.reduce((s,x)=>s+x.t,0)/a.length:null}
+function keepDayAvg(w){                               // 날마다 평균을 적어 둬요 → 어제 값을 안 주는 예비 날씨에서도 비교할 수 있어요
+  try{const m=JSON.parse(localStorage.getItem('pkfam3_wxd'))||{},av=dayAvg(w.hours),y=dkey(-1);
+    if(typeof w.yday!=='number'&&typeof m[y]==='number')w.yday=m[y];
+    const o={};if(typeof m[y]==='number')o[y]=m[y];if(av!==null)o[today()]=av;localStorage.setItem('pkfam3_wxd',JSON.stringify(o))}catch(e){}
+}
+function wxDiff(){                                    // {k:'cold'|'warm'|'same', e:그림, t:말}
+  if(!W||typeof W.yday!=='number')return null;
+  const now=dayAvg(W.hours);if(now===null)return null;
+  const d=now-W.yday,n=Math.abs(d);
+  if(n<1)return {k:'same',e:'😊',t:'어제랑 비슷해요'};
+  const up=d>0,i=n<3?0:n<6?1:2;
+  const words=now<12?(up?['조금 덜 추워요','덜 추워요','훨씬 덜 추워요']:['조금 더 추워요','더 추워요','훨씬 더 추워요'])
+    :now<23?(up?['조금 더 따뜻해요','더 따뜻해요','훨씬 더 따뜻해요']:['조금 더 쌀쌀해요','더 쌀쌀해요','훨씬 더 추워요'])
+    :(up?['조금 더 더워요','더 더워요','훨씬 더 더워요']:['조금 덜 더워요','덜 더워요','훨씬 시원해요']);
+  const e=up?(now<23?['🙂','😄','🌞']:['😅','🥵','🥵'])[i]:(now<23?['😬','🥶','🥶']:['🙂','😄','😄'])[i];
+  return {k:up?'warm':'cold',e,t:'어제보다 '+words[i]};
+}
 async function weatherOpenMeteo(lat,lon){
-  const j=await jget('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,precipitation_probability&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=2');
+  const j=await jget('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,precipitation_probability&daily=temperature_2m_max,temperature_2m_min&timezone=auto&past_days=1&forecast_days=2');   // 어제 · 오늘 · 내일
   const all=j.hourly.time.map((x,i)=>({t:j.hourly.temperature_2m[i],c:j.hourly.weather_code[i],p:j.hourly.precipitation_probability[i]}));
-  const w={t:Math.round(j.current.temperature_2m),c:j.current.weather_code,hi:Math.round(j.daily.temperature_2m_max[0]),lo:Math.round(j.daily.temperature_2m_min[0]),
-    hours:all.slice(0,24),tom:all.slice(24,48),pm10:null,pm25:null,wind:+j.current.wind_speed_10m||0};
+  const w={t:Math.round(j.current.temperature_2m),c:j.current.weather_code,hi:Math.round(j.daily.temperature_2m_max[1]),lo:Math.round(j.daily.temperature_2m_min[1]),
+    yday:dayAvg(all.slice(0,24)),hours:all.slice(24,48),tom:all.slice(48,72),pm10:null,pm25:null,wind:+j.current.wind_speed_10m||0};
   try{const q=await jget('https://air-quality-api.open-meteo.com/v1/air-quality?latitude='+lat+'&longitude='+lon+'&current=pm10,pm2_5&timezone=auto');w.pm10=q.current.pm10;w.pm25=q.current.pm2_5}catch(e){}
   return w;
 }
@@ -1298,7 +1322,7 @@ async function loadWeather(){
   let w=null,err='';
   try{w=await weatherOpenMeteo(lat,lon)}catch(e){err='1: '+(e&&e.message||e)}
   if(!w){try{w=await weatherMetNo(lat,lon)}catch(e){err+=' / 2: '+(e&&e.message||e)}}
-  if(w&&w.hours.length){W=w;lastSync=new Date();weatherErr=''}else if(!W){weatherErr=err||'알 수 없는 오류'}
+  if(w&&w.hours.length){keepDayAvg(w);W=w;lastSync=new Date();weatherErr=''}else if(!W){weatherErr=err||'알 수 없는 오류'}
   if((tab==='home'||tab==='town')&&!busy)render();
 }
 // 폰에서 GitHub의 board.json 파일을 고치면 패드에 자동 반영돼요
@@ -1567,13 +1591,14 @@ function wxTips(){
 }
 function weatherCard(now){
   if(!W)return `<div class="wcard">${weatherErr?`<b>🌥 날씨를 가져오지 못했어요</b><div class="small" style="word-break:break-all">${esc(weatherErr)}</div><button data-act="wxretry" style="margin-top:4px">🔄 다시 시도</button>`:'<span class="small">날씨를 불러오는 중...</span>'}</div>`;
-  const a=aq(),wl=WX(W.c),curH=now.getHours();
+  const a=aq(),wl=WX(W.c),curH=now.getHours(),yd=wxDiff();
   return `<div class="wcard">
     <div class="wtop2"><span class="wi2">${wl[0]}</span><b class="wt">${W.t}°</b>
       <div class="wmeta"><div class="mm"><span class="mn">최저 ${W.lo}°</span><span class="mx">최고 ${W.hi}°</span></div>
         <small>${wl[1]}${a?` · <span class="aqchip" style="background:${a.c}">${a.e} 미세먼지 ${a.n}</span>`:''}</small></div></div>
+    ${yd?`<div class="wyd ${yd.k}"><span>${yd.e}</span>${yd.t}</div>`:''}
     <div class="whs">${[8,12,16,20].map(h=>{const x=W.hours[h];if(!x)return '';return `<div class="wh ${h<curH?'past':''}"><small>${h}시</small><span class="wi">${WX(x.c)[0]}</span><b>${Math.round(x.t)}°</b><small>비 ${x.p||0}%</small></div>`}).join('')}</div>
-    <div class="otip">${wxTips().slice(0,2).map(esc).join('<br>')}</div></div>`;
+    <div class="otip">${(yd?wxTips().sort((x,y)=>/일교차/.test(x)-/일교차/.test(y)).slice(0,1):wxTips().slice(0,2)).map(esc).join('<br>')}</div></div>`;   // 비교 줄이 있으면 안내는 한 개만 (한 화면 맞춤, 비·미세먼지 먼저)
 }
 function calCard(evs){
   const now=new Date(),base=new Date(now.getFullYear(),now.getMonth()+calOff,1);
