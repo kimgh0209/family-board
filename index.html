@@ -992,7 +992,7 @@ function fitScreen(){
   }catch(e){}
 }
 if(window.addEventListener)window.addEventListener('resize',fitScreen);fitScreen();
-const BUILD='20261201d';
+const BUILD='20261203a';
 /* 새 버전이 올라왔는지 가끔 확인해서 자동으로 다시 불러와요 (아이패드 캐시 때문에 옛 화면이 남는 것 방지) */
 async function checkUpdate(){
   try{
@@ -2360,7 +2360,7 @@ function todoView(){
 }
 
 /* ---- 🧠 오늘의 퀴즈: 아이마다 하루 10문제, 한 번씩만 풀 수 있고 맞히면 코인, 다 맞히면 보너스. 난이도 1=7살 · 2=2학년 · 3=5학년 ---- */
-const QZ_N=10,QZ_DEF={on:true,coin:5,bonus:5,lv:{}},QZ_LV={'서비':1,'이현':2,'한율':3},QZ_LVN={1:'🌱 7살',2:'🌿 2학년',3:'🌳 5학년'};
+const QZ_N=10,QZ_DEF={on:true,coin:5,bonus:5,lv:{},skip:{'서비':['eng']}},QZ_LV={'서비':1,'이현':2,'한율':3},QZ_LVN={1:'🌱 7살',2:'🌿 2학년',3:'🌳 5학년'};
 const quizCfg=()=>Object.assign({},QZ_DEF,S.quizCfg||{});
 const qzLevel=k=>+(quizCfg().lv||{})[k.name]||QZ_LV[k.name]||2;
 const QZ_PLAN={1:['math','math','word','eng','know'],2:['math','math','word','eng','know'],3:['math','word','eng','hist','know']};   // 5문제 묶음, 하루에 두 번 돌아요
@@ -2438,11 +2438,16 @@ function qzRaw(k,lv,s){
   return qzMake(s,a[0],a[1],a.slice(2));
 }
 const qzLive=k=>k.qz&&k.qz.d===today()&&(k.qz.a.length||k.qz.lv===qzLevel(k))?k.qz:null;   // 아직 안 풀었으면 바꾼 난이도로 새로 만들어요
+/* 아이마다 빼는 과목 (서비는 영어 없음): 그 과목 문제는 다른 과목으로 바꿔요 */
+const qzSkip=k=>((quizCfg().skip||{})[k.name])||[];
+const qzSub=(k,s)=>{const sk=qzSkip(k);return sk.indexOf(s)<0?s:(['word','know','math'].filter(x=>sk.indexOf(x)<0&&x!==s)[0]||s)};
 function qzToday(k){                                  // 오늘 문제는 한 번 만들면 그대로예요 (닫았다 열어도 안 바뀌어요)
-  const z=qzLive(k);
+  let z=qzLive(k);
+  if(z){const sk=qzSkip(k);let ch=false;const q2=z.q.map((x,i)=>{if(i>=z.a.length&&sk.indexOf(x.s)>=0){ch=true;return qzOne(k,z.lv,qzSub(k,x.s))}return x});   // 오늘 만든 문제에 뺀 과목이 있으면 아직 안 푼 것만 바꿔요
+    if(ch){k.qz=Object.assign({},z,{q:q2});z=k.qz}}
   if(z&&z.q.length>=QZ_N)return z;
   const lv=z?z.lv:qzLevel(k),q=z?z.q.slice():[];     // 오늘 문제 수가 모자라면(문제 수를 늘린 날) 푼 것은 두고 뒤에 이어 붙여요
-  while(q.length<QZ_N){const s=QZ_PLAN[lv][q.length%QZ_PLAN[lv].length];let x=qzOne(k,lv,s);for(let i=0;i<20&&q.some(o=>o.t===x.t&&o.p===x.p);i++)x=qzOne(k,lv,s);q.push(x)}
+  while(q.length<QZ_N){const s=qzSub(k,QZ_PLAN[lv][q.length%QZ_PLAN[lv].length]);let x=qzOne(k,lv,s);for(let i=0;i<20&&q.some(o=>o.t===x.t&&o.p===x.p);i++)x=qzOne(k,lv,s);q.push(x)}
   k.qz=Object.assign({},z||{d:today(),lv,a:[]},{q});return k.qz;
 }
 /* 🔒 홈 화면의 그 아이 "오늘 할 일"(매일 + 요일별)을 모두 체크해야 퀴즈가 열려요. 공통 할 일은 보지 않아요 */
@@ -2502,7 +2507,7 @@ function quizSet(){
     <div class="row"><input type="checkbox" data-qzc="on" ${c.on?'checked':''}><span>미션 화면에 퀴즈를 보여요 (하루 ${QZ_N}문제)</span></div>
     <div class="row"><span>한 문제 맞히면</span><input class="num" type="number" min="0" value="${+c.coin||0}" data-qzc="coin"><span>코인</span></div>
     <div class="row"><span>모두 맞히면 보너스</span><input class="num" type="number" min="0" value="${+c.bonus||0}" data-qzc="bonus"><span>코인</span></div>
-    ${S.kids.map(q=>`<div class="row"><span>${esc(q.name)} 난이도</span><select data-qzl="${esc(q.name)}" style="width:130px">${[1,2,3].map(v=>`<option value="${v}" ${qzLevel(q)===v?'selected':''}>${QZ_LVN[v]}</option>`).join('')}</select></div>`).join('')}
+    ${S.kids.map(q=>`<div class="row"><span>${esc(q.name)} 난이도</span><select data-qzl="${esc(q.name)}" style="width:130px">${[1,2,3].map(v=>`<option value="${v}" ${qzLevel(q)===v?'selected':''}>${QZ_LVN[v]}</option>`).join('')}</select><label style="margin-left:10px"><input type="checkbox" data-qzs="${esc(q.name)}" ${qzSkip(q).indexOf('eng')>=0?'checked':''}> 영어 빼기</label></div>`).join('')}
     <p class="small">학년이 올라가면 난이도를 바꿔 주세요. 오늘 이미 풀기 시작했으면 바꾼 난이도는 내일부터 적용돼요.</p></div>`;
 }
 /* ---- ⚔️ 전투력 · 훈련 · 배틀 ---- */
@@ -3737,6 +3742,7 @@ document.addEventListener('change',e=>{
     else q.lastPerfect=dkey(-1);                                                                                   // 오늘 다 하면 n+1 이 돼요
   }
   else if(D.qzc!==undefined){S.quizCfg=Object.assign(quizCfg(),{[D.qzc]:D.qzc==='on'?t.checked:Math.max(0,Math.min(100,Math.round(+t.value)||0))})}
+  else if(D.qzs!==undefined){S.quizCfg=Object.assign(quizCfg(),{skip:Object.assign({},quizCfg().skip,{[D.qzs]:t.checked?['eng']:[]})})}
   else if(D.qzl!==undefined){S.quizCfg=Object.assign(quizCfg(),{lv:Object.assign({},quizCfg().lv,{[D.qzl]:+t.value})})}
   else if(D.rkc!==undefined){S.rocketCfg=Object.assign(rockCfg(),{[D.rkc]:(D.rkc==='on'||D.rkc==='weekdays')?t.checked:D.rkc==='grace'?+t.value:D.rkc==='reward'?Math.max(0,Math.round(+t.value)||0):t.value})}
   else if(D.rkk!==undefined){const c=rockCfg(),all=S.kids.map(q=>q.name);let list=c.kids?c.kids.slice():all.slice();const i=list.indexOf(D.rkk);if(t.checked&&i<0)list.push(D.rkk);if(!t.checked&&i>=0)list.splice(i,1);S.rocketCfg=Object.assign(c,{kids:list})}
