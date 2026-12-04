@@ -6,4 +6,6 @@
 *.txt
 .claude/
 !icon.png
+*.mp4
+*.mp3
 도구/

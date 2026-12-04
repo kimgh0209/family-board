@@ -992,7 +992,7 @@ function fitScreen(){
   }catch(e){}
 }
 if(window.addEventListener)window.addEventListener('resize',fitScreen);fitScreen();
-const BUILD='20261203a';
+const BUILD='20261205a';
 /* 새 버전이 올라왔는지 가끔 확인해서 자동으로 다시 불러와요 (아이패드 캐시 때문에 옛 화면이 남는 것 방지) */
 async function checkUpdate(){
   try{
@@ -1118,6 +1118,7 @@ function bgmTick(){
       bgmHint.style.cssText='position:fixed;right:12px;bottom:12px;z-index:30;background:#fff8e1;border:2px solid #ffb300;border-radius:20px;padding:8px 14px;font-size:14px;font-weight:700;display:none';
       bgmHint.textContent='🎵 화면을 한 번 눌러 주세요 (음악 켜짐)';document.body.appendChild(bgmHint)}
     bgmHint.style.display=(on&&!audioOk)?'block':'none';
+    if(audioOk&&AC&&!rkBuf)rkSongLoad();                           // 로켓단 노래를 미리 받아 둬요
     if(!on||raid||!audioOk||!AC){bgmNext=0;return}                  // 습격 중에는 로켓단 음악이 나와서 아침 음악은 쉬어요
     if(AC.state==='suspended')AC.resume();
     if(AC.state!=='running')return;
@@ -2030,7 +2031,7 @@ function purgeUsedPhotos(){
 function gcPhotos(){                                 // 어디에도 안 쓰이는 사진 조각을 기기에서 비워요
   const used={};S.closet.forEach(c=>{used[c.id]=1});S.kids.forEach(k=>{if(k.face)used[k.face]=1});Object.keys(S.family||{}).forEach(n=>{used[S.family[n]]=1});
   Object.keys(IMG.mem).forEach(id=>{
-    if(used[id])return;
+    if(used[id]||id==='rksong')return;                  // 로켓단 노래는 지우지 않아요
     const tm=parseInt(id.slice(1,9),36);if(tm&&Date.now()-tm<600000)return;   // 방금 올린 사진은 건드리지 않아요
     IMG.del(id);
   });
@@ -2822,8 +2823,27 @@ function rkmStep(m,t,n,bar,p,ko,vol,sd){
   const lead=RKM_LEAD[bar%4][n];if(lead!==null&&lead!==undefined)tone('square',mf(lead+ko),sd*1.6,vol*.28,t);   // 날카로운 멜로디
   if(p>.7&&n%8===0)tone('square',n%16===0?mf(81+ko):mf(77+ko),sd*7,vol*.12,t);     // 막바지: 삐뽀 경보음
 }
+/* 🎵 로켓단 노래: 비공개 저장소(audio/rocket.mp3)에서 한 번 받아 기기에 보관했다가, 습격 중에 반복해서 틀어요.
+   못 받았거나 접속 키가 없는 기기는 코드로 만든 음악이 나와요 */
+let rkBuf=null,rkLoading=false,rkFailAt=0;
+async function rkSongLoad(){
+  if(rkBuf||rkLoading||!AC||Date.now()-rkFailAt<120000)return;
+  rkLoading=true;
+  try{
+    let url=IMG.mem['rksong'];
+    if(!url&&S.sync&&S.sync.on&&S.sync.token&&S.sync.repo){
+      const r=await ghReq('GET','audio/rocket.mp3');
+      if(r.ok){const j=await r.json();url='data:audio/mpeg;base64,'+String(j.content).replace(/\s/g,'');IMG.put('rksong',url)}
+    }
+    if(!url)throw new Error('none');
+    const bin=atob(url.split(',')[1]),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    rkBuf=await new Promise((res,rej)=>{const p=AC.decodeAudioData(u8.buffer,res,rej);if(p&&p.catch)p.catch(rej)});   // 구형 기기는 콜백 방식만 돼요
+  }catch(e){rkFailAt=Date.now()}
+  rkLoading=false;
+}
 function rkmStop(){
   if(!rkm)return;
+  try{if(rkm.s)rkm.s.stop(AC.currentTime+.3)}catch(e){}
   try{const g=rkm.g,t=AC.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+.25);setTimeout(()=>{try{g.disconnect()}catch(e){}},400)}catch(e){}
   rkm=null;
 }
@@ -2832,6 +2852,13 @@ function rkmTick(a){                                                 // a = 지�
     if(!a||S.mute||!audioOk||!AC){rkmStop();return false}
     if(AC.state==='suspended')AC.resume();
     if(AC.state!=='running')return false;
+    if(rkBuf){                                                       // 노래가 준비됐으면 노래를 반복해서 틀어요
+      if(rkm&&!rkm.song)rkmStop();                                   // 코드로 만든 음악이 나오던 중이었으면 노래로 바꿔요
+      if(!rkm){const g=AC.createGain();g.gain.value=Math.max(.3,Math.min(1,(+bgmCfg().vol||.1)*7));g.connect(AC.destination);
+        const s=AC.createBufferSource();s.buffer=rkBuf;s.loop=true;s.connect(g);s.start(0);rkm={g,s,song:true}}
+      return true;
+    }
+    rkSongLoad();
     if(!rkm){const g=AC.createGain();g.gain.value=1;g.connect(AC.destination);rkm={g,next:AC.currentTime+.15,i:0}}
     if(rkm.next<AC.currentTime)rkm.next=AC.currentTime+.05;
     const vol=Math.max(.06,Math.min(.5,(+bgmCfg().vol||.1)*2.2));
