@@ -992,7 +992,7 @@ function fitScreen(){
   }catch(e){}
 }
 if(window.addEventListener)window.addEventListener('resize',fitScreen);fitScreen();
-const BUILD='20261211a';
+const BUILD='20261212a';
 /* 새 버전이 올라왔는지 가끔 확인해서 자동으로 다시 불러와요 (아이패드 캐시 때문에 옛 화면이 남는 것 방지) */
 async function checkUpdate(){
   try{
@@ -2365,11 +2365,11 @@ function todoView(){
   ${p?`<div class="card hero${maxCls(p)}"><img src="${look(p)}"><div class="bar" style="justify-content:center">${spark(p)}${esc(p.name)}</div></div>`:''}</div>`;
 }
 
-/* ---- 🧠 오늘의 퀴즈: 아이마다 하루 10문제, 한 번씩만 풀 수 있고 맞히면 코인, 다 맞히면 보너스. 난이도 1=7살 · 2=2학년 · 3=5학년 ---- */
-const QZ_N=10,QZ_DEF={on:true,coin:5,bonus:5,lv:{},skip:{'서비':['eng']}},QZ_LV={'서비':1,'이현':2,'한율':3},QZ_LVN={1:'🌱 7살',2:'🌿 2학년',3:'🌳 5학년'};
+/* ---- 🧠 오늘의 퀴즈: 아이마다 하루 20문제, 한 번씩만 풀 수 있고 맞히면 코인, 다 맞히면 보너스. 난이도 1=7살 · 2=2학년 · 3=5학년 ---- */
+const QZ_N=20,QZ_DEF={on:true,coin:3,bonus:10,lv:{},skip:{'서비':['eng']}},QZ_LV={'서비':1,'이현':2,'한율':3},QZ_LVN={1:'🌱 7살',2:'🌿 2학년',3:'🌳 5학년'};
 const quizCfg=()=>Object.assign({},QZ_DEF,S.quizCfg||{});
 const qzLevel=k=>+(quizCfg().lv||{})[k.name]||QZ_LV[k.name]||2;
-const QZ_PLAN={1:['math','math','word','eng','know'],2:['math','math','word','eng','know'],3:['math','word','eng','hist','know']};   // 5문제 묶음, 하루에 두 번 돌아요
+const QZ_PLAN={1:['math','math','word','eng','know'],2:['math','math','word','eng','know'],3:['math','word','eng','hist','know']};   // 5문제 묶음, 하루에 네 번 돌아요
 const QZ_SUB={math:'🔢 수학',word:'📚 낱말',eng:'🔤 영어',know:'💡 상식',hist:'🏯 역사'};
 /* 그림 낱말 (그림:우리말:영어) — 7살 낱말·영어 문제 */
 const QZ_PIC='🍎:사과:apple,🍌:바나나:banana,🍇:포도:grapes,🍓:딸기:strawberry,🍉:수박:watermelon,🍊:귤:orange,🍑:복숭아:peach,🥕:당근:carrot,🌽:옥수수:corn,🍞:빵:bread,🥛:우유:milk,🥚:달걀:egg,🍕:피자:pizza,🍚:밥:rice,🐶:강아지:dog,🐱:고양이:cat,🐰:토끼:rabbit,🐻:곰:bear,🐯:호랑이:tiger,🦁:사자:lion,🐘:코끼리:elephant,🐵:원숭이:monkey,🐷:돼지:pig,🐮:소:cow,🐴:말:horse,🐔:닭:chicken,🐸:개구리:frog,🐟:물고기:fish,🐝:벌:bee,🦋:나비:butterfly,🐢:거북이:turtle,🐧:펭귄:penguin,☀️:해:sun,🌙:달:moon,⭐:별:star,🌳:나무:tree,🌷:꽃:flower,🌈:무지개:rainbow,☔:우산:umbrella,🚗:자동차:car,🚌:버스:bus,✈️:비행기:airplane,🚲:자전거:bicycle,🚢:배:ship,🏠:집:house,📚:책:book,✏️:연필:pencil,⚽:공:ball,🎁:선물:present,👟:신발:shoes,🎩:모자:hat,⏰:시계:clock,🔑:열쇠:key,❤️:하트:heart'.split(',').map(x=>x.split(':'));
@@ -3402,7 +3402,7 @@ function setView(){
     <div class="row"><span>🎉 전부 완료 보너스</span><input class="num" type="number" min="0" value="${S.bonus}" data-bonus><span>코인~</span></div></div>
   <div class="card"><h2>📺 화면 안 꺼지게 (스탠바이미)</h2>
     <div class="row"><input type="checkbox" data-awake ${awakeOn()?'checked':''}><span>가만히 둬도 화면보호기(시계 화면)로 안 넘어가게 해 봐요 (이 기기에만 적용돼요)</span></div>
-    <p class="small">${awakeOn()?(awakeV&&!awakeV.paused?'지금 상태: 작동 중 ✅':'지금 상태: 화면을 한 번 눌러 주세요'):'기기에 따라 안 통할 수도 있어요. 스탠바이미에서만 켜고 시험해 보세요.'}</p></div>
+    ${awakeOn()?(()=>{const a=awakeStatus();return `<p class="small">영상: <b>${esc(a.vs)}</b> · 화면 켜 두기 신청: <b>${esc(a.ws)}</b></p>${a.log.length?`<p class="small">최근 기록 (화면보호기가 나온 때를 알 수 있어요)<br>${a.log.map(esc).join('<br>')}</p>`:''}`})():'<p class="small">기기에 따라 안 통할 수도 있어요. 스탠바이미에서만 켜고 시험해 보세요.</p>'}</div>
   <div class="card"><h2>🌙 밤에 화면 어둡게</h2>
     <div class="row"><input type="checkbox" data-dim="on" ${dimCfg().on?'checked':''}><span>밤에는 화면을 어둡게 해요 (실제로 꺼지지는 않아요)</span></div>
     <div class="row"><input type="time" data-dim="from" value="${dimCfg().from}"><span>에 가장 어둡게 (아주 까맣게)</span></div>
@@ -3501,16 +3501,39 @@ function recordDay(k){
   k.hist[today()]={n:d.length,t:k.chores.length,c,m:d.map(i=>k.chores[i]?k.chores[i].t:'')};
 }
 let idle;function bump(){clearTimeout(idle);idle=setTimeout(()=>{if(tab==='home'&&calOff&&!busy){calOff=0;render()}if(tab!=='home'&&!editMode&&!busy&&!document.getElementById('ov').classList.contains('show')&&!(tab==='set'&&document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))){tab='home';render()}},IDLE_MS)}
-async function wake(){try{if('wakeLock' in navigator)await navigator.wakeLock.request('screen')}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){wake();syncNow()}});
-/* 화면 안 꺼지게(스탠바이미 화면보호기 방지): 안 보이는 작은 영상을 계속 틀어 둬요. 켠 기기에만 적용돼요 */
+/* 화면 안 꺼지게(스탠바이미 화면보호기 방지): 켠 기기에서만 두 가지를 같이 써요.
+   ① 화면 켜 두기 신청(Wake Lock) ② 눈에 거의 안 보이는 반복 영상 (TV 가 "영상 재생 중"으로 보도록 어느 정도 크기로 틀어요)
+   설정 화면에 지금 상태와 최근 기록을 보여 줘서, 왜 안 되는지 알 수 있게 해요 */
 const AW_KEY='pkfam3_awake',AW_SRC='data:video/mp4;base64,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';
-let awakeV=null;
+let awakeV=null,wlS=null,wlErr='';
 const awakeOn=()=>{try{return localStorage.getItem(AW_KEY)==='on'}catch(e){return false}};
+const awLog=t=>{try{const a=JSON.parse(localStorage.getItem('pkfam3_awlog'))||[],d=new Date();a.push(pad(d.getMonth()+1)+'/'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes())+' '+t);localStorage.setItem('pkfam3_awlog',JSON.stringify(a.slice(-12)))}catch(e){}};
+async function wake(){
+  try{
+    if(!('wakeLock' in navigator)){wlErr='이 기기는 지원 안 함';return}
+    if(wlS&&!wlS.released)return;                              // 이미 있으면 또 신청하지 않아요
+    wlS=await navigator.wakeLock.request('screen');wlErr='';
+    if(wlS.addEventListener)wlS.addEventListener('release',()=>{if(awakeOn())awLog('화면 켜 두기 신청이 풀림')});
+  }catch(e){wlErr=String(e&&e.name||e)}
+}
+document.addEventListener('visibilitychange',()=>{
+  if(awakeOn())awLog(document.hidden?'화면이 가려짐 (화면보호기일 수 있어요)':'화면이 다시 보임');
+  if(!document.hidden){wake();syncNow()}
+});
+function awakeStatus(){                                      // 설정 화면에 보여 줄 상태 글
+  const v=awakeV,vs=!v?'아직 안 만들어짐':v.error?'오류 (코드 '+(v.error.code||'?')+')':v.paused?'멈춤 → 화면을 한 번 눌러 주세요':'재생 중 ('+Math.round(v.currentTime||0)+'초)';
+  const ws=wlS&&!wlS.released?'켜짐':(wlErr||'꺼짐');
+  let log=[];try{log=JSON.parse(localStorage.getItem('pkfam3_awlog'))||[]}catch(e){}
+  return {vs,ws,log};
+}
 function awakeTick(){
   try{
     if(!awakeOn()){if(awakeV){awakeV.pause();awakeV.remove();awakeV=null}return}
-    if(!awakeV){const v=document.createElement('video');v.muted=true;v.loop=true;v.setAttribute('muted','');v.setAttribute('playsinline','');v.style.cssText='position:fixed;right:0;bottom:0;width:4px;height:4px;opacity:.02;pointer-events:none;z-index:2';v.src=AW_SRC;document.body.appendChild(v);awakeV=v}
+    wake();
+    if(!awakeV){const v=document.createElement('video');v.muted=true;v.loop=true;v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.setAttribute('autoplay','');v.setAttribute('disablepictureinpicture','');
+      v.style.cssText='position:fixed;right:0;bottom:0;width:240px;height:135px;opacity:.03;pointer-events:none;z-index:2';
+      v.addEventListener('pause',()=>{if(awakeOn())awLog('영상이 멈춤')});v.addEventListener('error',()=>{awLog('영상 오류')});
+      v.src=AW_SRC;document.body.appendChild(v);awakeV=v}
     if(awakeV.paused){const p=awakeV.play();if(p&&p.catch)p.catch(()=>{})}
   }catch(e){}
 }
