@@ -992,7 +992,7 @@ function fitScreen(){
   }catch(e){}
 }
 if(window.addEventListener)window.addEventListener('resize',fitScreen);fitScreen();
-const BUILD='20261205a';
+const BUILD='20261211a';
 /* 새 버전이 올라왔는지 가끔 확인해서 자동으로 다시 불러와요 (아이패드 캐시 때문에 옛 화면이 남는 것 방지) */
 async function checkUpdate(){
   try{
@@ -1010,10 +1010,14 @@ setInterval(checkUpdate,10*60000);setTimeout(checkUpdate,30000);
 
 /* ---------- 효과음 · 효과 ---------- */
 let AC=null;
+function mkAC(){                                       // 느린 기기(스탠바이미 등)에서 소리가 갈라지지 않게 버퍼를 넉넉하게 잡아요. 구형 기기는 옵션을 무시해요
+  const C=window.AudioContext||window.webkitAudioContext;
+  try{return new C({latencyHint:'playback'})}catch(e){return new C()}
+}
 function sfx(type){
   if(S.mute)return;
   try{
-    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    AC=AC||mkAC();
     if(AC.state==='suspended')AC.resume();
     const seqs={coin:[[988,.08],[1319,.2]],win:[[523,.1],[659,.1],[784,.1],[1047,.35]],hatch:[[392,.1],[523,.1],[659,.1],[784,.1],[1047,.45]],
       evo:[[523,.12],[587,.12],[659,.12],[784,.12],[880,.12],[1047,.55]],badge:[[784,.12],[988,.12],[1175,.35]],buy:[[660,.1],[880,.25]]};
@@ -1099,7 +1103,7 @@ function bgmGenBar(){                                  // 4박자 한 마디의 
 let bgmNext=0,audioOk=false,bgmHint=null;
 function unlockAudio(){
   try{
-    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    AC=AC||mkAC();
     if(AC.state==='suspended')AC.resume();
     const b=AC.createBuffer(1,1,22050),s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);s.start(0);   // iOS: 첫 터치에서 소리 잠금 해제
     audioOk=true;
@@ -1124,7 +1128,7 @@ function bgmTick(){
     if(AC.state!=='running')return;
     const vol=Math.max(.02,Math.min(.5,+bgmCfg().vol||.1));
     if(bgmNext<AC.currentTime+.1)bgmNext=AC.currentTime+.3;
-    while(bgmNext<AC.currentTime+2.5){                              // 2초 정도 앞서서 예약해요
+    while(bgmNext<AC.currentTime+5){                                // 5초 정도 앞서서 예약해요 (화면이 잠깐 버벅여도 소리가 끊기지 않게)
       const bar=bgmGenBar(),beat=bgmSec.beat;
       bar.forEach(([st,m,d,v])=>bgmNote(mf(m),bgmNext+st*beat,d*beat,vol*v));
       bgmNext+=4*beat;
@@ -1825,10 +1829,11 @@ function mornTick(){
   if(m!==want||b!==wantB){render();return}
   if(st!=='run')return;
   const v=mornCalc(),set=(id,f)=>{const e=document.getElementById(id);if(e)f(e)};
-  set('mtimer',e=>{e.textContent=v.timer;e.className='mt2'+(v.over?' over':'')});
-  set('mkid',e=>{e.style.left=v.kx+'%';e.style.bottom=v.ky+'px'});
-  set('mfam',e=>{e.className='mrk'+(v.behind?' worry':'');e.style.left=v.rx+'%';e.style.bottom=v.ry+'px'});
-  set('mbub',e=>{e.textContent=v.bub;e.style.left=Math.max(6,Math.min(70,v.kx-6))+'%'});
+  const once=(id,key,f)=>{const e=document.getElementById(id);if(e&&e.__k!==key){e.__k=key;f(e)}};      // 바뀐 것만 고쳐요 (느린 기기에서 1초마다 화면을 다시 그리지 않게)
+  once('mtimer',v.timer+'|'+v.over,e=>{e.textContent=v.timer;e.className='mt2'+(v.over?' over':'')});
+  once('mkid',v.kx+'|'+v.ky,e=>{e.style.left=v.kx+'%';e.style.bottom=v.ky+'px'});
+  once('mfam',v.rx+'|'+v.ry+'|'+v.behind,e=>{e.className='mrk'+(v.behind?' worry':'');e.style.left=v.rx+'%';e.style.bottom=v.ry+'px'});
+  once('mbub',v.bub+'|'+v.kx,e=>{e.textContent=v.bub;e.style.left=Math.max(6,Math.min(70,v.kx-6))+'%'});
 }
 setInterval(mornTick,1000);
 function mornAct(a,t){
