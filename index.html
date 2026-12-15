@@ -997,7 +997,7 @@ function fitScreen(){
   }catch(e){}
 }
 if(window.addEventListener)window.addEventListener('resize',fitScreen);fitScreen();
-const BUILD='20261215b';
+const BUILD='20261216a';
 /* 새 버전이 올라왔는지 가끔 확인해서 자동으로 다시 불러와요 (아이패드 캐시 때문에 옛 화면이 남는 것 방지) */
 async function checkUpdate(){
   try{
@@ -1018,6 +1018,13 @@ let AC=null;
 function mkAC(){                                       // 느린 기기(스탠바이미 등)에서 소리가 갈라지지 않게 버퍼를 넉넉하게 잡아요. 구형 기기는 옵션을 무시해요
   const C=window.AudioContext||window.webkitAudioContext;
   try{return new C({latencyHint:'playback'})}catch(e){return new C()}
+}
+function acEnsure(){                                   // 화면을 안 눌러도 기기가 허락하면(자동 재생 허용) 소리를 바로 쓰고, 안 되면 첫 터치·리모컨 키를 기다려요
+  try{
+    AC=AC||mkAC();
+    if(AC.state==='suspended'&&AC.resume){const p=AC.resume();if(p&&p.catch)p.catch(()=>{})}
+    if(AC.state==='running')audioOk=true;
+  }catch(e){}
 }
 function sfx(type){
   if(S.mute)return;
@@ -1122,12 +1129,13 @@ function bgmNote(f,t,dur,vol){
 }
 function bgmTick(){
   try{
+    acEnsure();
     const raid=!!rockActive(),on=bgmShould(new Date())||raid;
     if(!bgmHint){bgmHint=document.createElement('div');bgmHint.id='bgmhint';
       bgmHint.style.cssText='position:fixed;right:12px;bottom:12px;z-index:30;background:#fff8e1;border:2px solid #ffb300;border-radius:20px;padding:8px 14px;font-size:14px;font-weight:700;display:none';
       bgmHint.textContent='🎵 화면을 한 번 눌러 주세요 (음악 켜짐)';document.body.appendChild(bgmHint)}
     bgmHint.style.display=(on&&!audioOk)?'block':'none';
-    if(audioOk&&AC)rkSongLoad();                                   // 로켓단 노래를 미리 받아 둬요
+    if(AC)rkSongLoad();                                            // 로켓단 노래를 미리 받아 둬요 (소리가 풀리기 전에도 받아서 준비해 둬요)
     if(!on||raid||!audioOk||!AC){bgmNext=0;return}                  // 습격 중에는 로켓단 음악이 나와서 아침 음악은 쉬어요
     if(AC.state==='suspended')AC.resume();
     if(AC.state!=='running')return;
@@ -1142,6 +1150,9 @@ function bgmTick(){
 }
 document.addEventListener('touchend',()=>{if(!audioOk)unlockAudio()},{passive:true});
 document.addEventListener('click',()=>{if(!audioOk)unlockAudio()});
+document.addEventListener('keydown',()=>{if(!audioOk)unlockAudio()});          // TV 리모컨 키도 첫 입력으로 쳐요
+document.addEventListener('pointerup',()=>{if(!audioOk)unlockAudio()});
+setTimeout(acEnsure,300);
 setInterval(bgmTick,1000);
 
 function confetti(){
